@@ -162,13 +162,17 @@ static const struct camss_video_ops vfe_video_ops_780 = {
 
 static void vfe_subdev_init(struct device *dev, struct vfe_device *vfe)
 {
+	struct vfe_line *pix_line = &vfe->line[VFE_LINE_PIX];
+
 	vfe->video_ops = vfe_video_ops_780;
 
+	/* RDI lite */
 	if (vfe_is_lite(vfe)) {
 		vfe_line_add_rdi(&vfe->line[VFE_LINE_RDI0], VFE_LITE_WM_RDI0, VFE_V3_COMP_GRP_1);
 		vfe_line_add_rdi(&vfe->line[VFE_LINE_RDI1], VFE_LITE_WM_RDI1, VFE_V3_COMP_GRP_2);
 		vfe_line_add_rdi(&vfe->line[VFE_LINE_RDI2], VFE_LITE_WM_RDI2, VFE_V3_COMP_GRP_3);
 		vfe_line_add_rdi(&vfe->line[VFE_LINE_PIX], VFE_LITE_WM_RDI3, VFE_V3_COMP_GRP_4);
+		vfe_line_add_rdi(pix_line, VFE_LITE_WM_RDI3, VFE_V3_COMP_GRP_4);
 		return;
 	}
 
@@ -181,7 +185,15 @@ static void vfe_subdev_init(struct device *dev, struct vfe_device *vfe)
 	/* RDI2 */
 	vfe_line_add_rdi(&vfe->line[VFE_LINE_RDI2], VFE_WM_RDI2, VFE_V3_COMP_GRP_16);
 
-	return;
+	/* Add YUV, DS4, DS16, stats and params descriptors */
+	vfe_line_add_yuv(pix_line, VFE_WM_VIDEO_FULL_Y, VFE_WM_VIDEO_FULL_C, VFE_V3_COMP_GRP_0);
+	vfe_line_add_ds(pix_line, MSM_VFE_PAD_SRC_DS4, VFE_WM_VIDEO_DS_4, VFE_V3_COMP_GRP_0);
+	vfe_line_add_ds(pix_line, MSM_VFE_PAD_SRC_DS16, VFE_WM_VIDEO_DS_16, VFE_V3_COMP_GRP_0);
+	vfe_line_add_stats(pix_line, VFE_WM_STATS_AEC_BHIST, VFE_V3_COMP_GRP_4);
+	vfe_line_add_params(pix_line, VFE_V3_COMP_GRP_0);
+
+	/* Set PIX mode */
+	vfe_line_set_pix(pix_line);
 }
 
 static void vfe_global_reset(struct vfe_device *vfe)
