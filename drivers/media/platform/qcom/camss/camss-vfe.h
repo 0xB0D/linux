@@ -393,4 +393,17 @@ int vfe_queue_buffer_v2(struct camss_video *vid,
  */
 u32 vfe_bus_v3_packer_fmt(u32 v4l2_fmt, u8 plane, u8 align_shift);
 
+void vfe_line_add_rdi(struct vfe_line *line, u8 bus_client, u8 comp_group);
+
+void vfe_line_add_yuv(struct vfe_line *line, u8 bus_client_y,
+		      u8 bus_client_c, u8 comp_group);
+
+void vfe_line_add_ds(struct vfe_line *line, u8 pad, u8 bus_client, u8 comp_group);
+
+void vfe_line_add_stats(struct vfe_line *line, u8 bus_client, u8 comp_group);
+
+void vfe_line_add_params(struct vfe_line *line, u8 comp_group);
+
+void vfe_line_set_pix(struct vfe_line *line);
+
 #endif /* QC_MSM_CAMSS_VFE_H */
