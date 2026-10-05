@@ -15,6 +15,7 @@
 #include <linux/spinlock_types.h>
 #include <media/media-entity.h>
 #include <media/v4l2-device.h>
+#include <media/v4l2-isp.h>
 #include <media/v4l2-subdev.h>
 
 #include "camss-video.h"
@@ -209,6 +210,16 @@ struct vfe_hw_ops {
 	/* The statistics blocks the pixel line produces, indexed by block type */
 	const struct v4l2_isp_stats_block_type_info *stats_info;
 	unsigned int stats_num_types;
+
+	/*
+	 * Optional: the parameters blocks the pixel line accepts, indexed by
+	 * block type, and how to apply a validated parameters buffer. Applying
+	 * runs with output_lock held, ahead of a reg update.
+	 */
+	const struct v4l2_isp_params_block_type_info *params_info;
+	unsigned int params_num_types;
+	void (*vfe_params_apply)(struct vfe_device *vfe, struct vfe_line *line,
+				 const struct v4l2_isp_buffer *params);
 
 	/* Output based API - new and shiny */
 	void (*vfe_output_start)(struct vfe_device *vfe, struct vfe_output *output);
@@ -442,5 +453,7 @@ void vfe_comp_group_done(struct vfe_device *vfe, unsigned int group);
 void vfe_output_buf_done(struct vfe_device *vfe, struct vfe_output *output);
 
 int vfe_stats_alloc(struct vfe_device *vfe, struct vfe_output *output);
+
+int vfe_params_prepare(struct camss_video *vid, struct camss_buffer *buf);
 
 #endif /* QC_MSM_CAMSS_VFE_H */
