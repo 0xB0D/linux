@@ -305,6 +305,7 @@ static void csid_subdev_addr_update(struct csid_device *csid, int port_id, bool 
  */
 static irqreturn_t csid_isr(int irq, void *dev)
 {
+	struct camss_buf_done_info info;
 	struct csid_device *csid = dev;
 	u32 val, buf_done_val;
 	u8 reset_done;
@@ -328,8 +329,11 @@ static irqreturn_t csid_isr(int irq, void *dev)
 				__csid_reg_update_clear(csid, i);
 			}
 
-			if (buf_done_val & BIT(BUF_DONE_IRQ_STATUS_RDI_OFFSET + i))
-				camss_buf_done(csid->camss, csid_index(csid), i);
+			if (buf_done_val & BIT(BUF_DONE_IRQ_STATUS_RDI_OFFSET + i)) {
+				info.hw_id = csid_index(csid);
+				info.port_id = i;
+				camss_buf_done(csid->camss, &info);
+			}
 		}
 	}
 
