@@ -895,6 +895,7 @@ struct v4l2_pix_format {
 
 /* Vendor specific - used for Qualcomm CAMSS ISP */
 #define V4L2_META_FMT_QCOM_ISP_PARAMS	v4l2_fourcc('Q', 'C', 'I', 'P') /* Qualcomm CAMSS ISP Parameters */
+#define V4L2_META_FMT_QCOM_ISP_STATS	v4l2_fourcc('Q', 'C', 'I', 'S') /* Qualcomm CAMSS ISP Statistics */
 
 #ifdef __KERNEL__
 /*
