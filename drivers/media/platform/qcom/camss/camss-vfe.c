@@ -1109,6 +1109,23 @@ static bool vfe_check_clock_levels(struct camss_clock *clock)
 }
 
 /*
+ * vfe_pix_ppc - Pixels the pixel path consumes per VFE clock
+ * @vfe: VFE device
+ *
+ * The VFE 4.x and TFE pixel paths take one pixel per clock, the SM8650 IFE
+ * pixel path two.
+ */
+static u32 vfe_pix_ppc(struct vfe_device *vfe)
+{
+	switch (vfe->camss->res->version) {
+	case CAMSS_8650:
+		return 2;
+	default:
+		return 1;
+	}
+}
+
+/*
  * vfe_get_min_clock_rate - Get the minimum VFE clock rate for its lines
  * @vfe: VFE device
  *
@@ -1132,7 +1149,7 @@ static u64 vfe_get_min_clock_rate(struct vfe_device *vfe)
 		u8 bpp;
 
 		if (i == VFE_LINE_PIX) {
-			tmp = pixel_clock[i];
+			tmp = div_u64(pixel_clock[i], vfe_pix_ppc(vfe));
 		} else {
 			struct vfe_line *l = &vfe->line[i];
 
