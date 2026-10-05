@@ -11,6 +11,7 @@
 #define QC_MSM_CAMSS_VFE_H
 
 #include <linux/clk.h>
+#include <linux/media/qcom/camss-config.h>
 #include <linux/spinlock_types.h>
 #include <media/media-entity.h>
 #include <media/v4l2-device.h>
