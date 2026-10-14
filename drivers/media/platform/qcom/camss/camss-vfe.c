@@ -710,6 +710,33 @@ out_unlock:
 					VB2_BUF_STATE_DONE);
 }
 
+/*
+ * vfe_comp_group_done - Complete all enabled outputs in a completion group
+ * @vfe: VFE Device
+ * @group: The completion group id.
+ */
+void vfe_comp_group_done(struct vfe_device *vfe, unsigned int group)
+{
+	const struct vfe_hw_ops *ops = vfe->res->hw_ops;
+	unsigned int i, j;
+
+	for (i = 0; i < vfe->res->line_num; i++) {
+		struct vfe_line *line = &vfe->line[i];
+
+		for (j = 0; j < line->num_outputs; j++) {
+			struct vfe_output *output = &line->output[j];
+
+			if (output->state != VFE_OUTPUT_ON)
+				continue;
+
+			if (output->comp_group != group)
+				continue;
+
+			ops->vfe_output_buf_done(vfe, output);
+		}
+	}
+}
+
 static int vfe_output_enable(struct vfe_output *output)
 {
 	struct vfe_line *line = output->line;

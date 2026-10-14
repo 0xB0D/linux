@@ -428,6 +428,8 @@ void vfe_add_params(struct vfe_output *output, u8 comp_group);
 
 void vfe_set_pix(struct vfe_line *line, int num_outputs);
 
+void vfe_comp_group_done(struct vfe_device *vfe, unsigned int group);
+
 void vfe_output_buf_done(struct vfe_device *vfe, struct vfe_output *output);
 
 #endif /* QC_MSM_CAMSS_VFE_H */
