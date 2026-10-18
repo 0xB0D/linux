@@ -606,6 +606,59 @@ u32 vfe_hw_version(struct vfe_device *vfe)
 }
 
 /*
+ * vfe_stats_alloc - Allocate the write master target of a statistics output
+ * @vfe: VFE device
+ * @output: statistics output
+ *
+ * Write master addresses are 256 byte aligned and the v4l2-isp block payloads
+ * are not, so statistics are written to a kernel buffer and copied into the
+ * userspace buffer when their completion group fires.
+ *
+ * Return 0 on success or -ENOMEM
+ */
+int vfe_stats_alloc(struct vfe_device *vfe, struct vfe_output *output)
+{
+	output->dma_size = sizeof_field(struct camss_stats_bhist_v1_7, bins);
+	output->dma_vaddr = dmam_alloc_coherent(vfe->camss->dev,
+						output->dma_size,
+						&output->dma_addr, GFP_KERNEL);
+
+	return output->dma_vaddr ? 0 : -ENOMEM;
+}
+
+/*
+ * vfe_stats_fill - Serialise a frame's statistics into a userspace buffer
+ * @vfe: VFE device
+ * @output: statistics output
+ * @buf: buffer to fill
+ *
+ * Runs from the completion of the statistics group, a frame before the write
+ * master writes the kernel buffer again.
+ */
+static void vfe_stats_fill(struct vfe_device *vfe, struct vfe_output *output,
+			   struct camss_buffer *buf)
+{
+	struct v4l2_isp_buffer *stats = vb2_plane_vaddr(&buf->vb.vb2_buf, 0);
+	const struct vfe_hw_ops *ops = vfe->res->hw_ops;
+	struct v4l2_isp_block_header *block;
+	struct camss_stats_bhist_v1_7 *bhist;
+
+	v4l2_isp_stats_init_buffer(stats, V4L2_ISP_VERSION_V1);
+
+	block = v4l2_isp_stats_init_block(vfe->camss->dev, stats,
+					  ops->stats_info, ops->stats_num_types,
+					  CAMSS_STATS_AEC_BHIST_V1_7,
+					  CAMSS_STATS_IFE_MAX_PAYLOAD);
+	if (!IS_ERR(block)) {
+		bhist = container_of(block, struct camss_stats_bhist_v1_7, header);
+		memcpy(bhist->bins, output->dma_vaddr, sizeof(bhist->bins));
+	}
+
+	vb2_set_plane_payload(&buf->vb.vb2_buf, 0,
+			      v4l2_isp_buffer_size(stats->data_size));
+}
+
+/*
  * vfe_output_done - Retire the filled buffer of one output
  * @output: VFE output whose write masters completed a frame
  * @ts: completion timestamp
@@ -639,6 +692,9 @@ static struct camss_buffer *vfe_output_done(struct vfe_output *output, u64 ts)
 		ready_buf->vb.sequence = atomic_read(line->sof_seq);
 	else
 		ready_buf->vb.sequence = output->sequence++;
+
+	if (output->pad == MSM_VFE_PAD_SRC_STATS)
+		vfe_stats_fill(vfe, output, ready_buf);
 
 	index = 0;
 	output->buf[0] = output->buf[1];
