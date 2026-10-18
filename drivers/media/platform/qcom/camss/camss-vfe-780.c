@@ -212,6 +212,10 @@ static const struct camss_video_ops vfe_video_ops_780 = {
 	.flush_buffers = vfe_flush_buffers,
 };
 
+static const struct v4l2_isp_stats_block_type_info vfe_stats_info[] = {
+	[CAMSS_STATS_AEC_BHIST_V1_7] = { .size = sizeof(struct camss_stats_bhist_v1_7) },
+};
+
 static void vfe_subdev_init(struct device *dev, struct vfe_device *vfe)
 {
 	struct vfe_line *pix_line = &vfe->line[VFE_LINE_PIX];
@@ -277,6 +281,8 @@ const struct vfe_hw_ops vfe_ops_780 = {
 	.vfe_disable = vfe_disable,
 	.vfe_enable = vfe_enable_v2,
 	.vfe_line_prepare = vfe_line_prepare,
+	.stats_info = vfe_stats_info,
+	.stats_num_types = ARRAY_SIZE(vfe_stats_info),
 	.vfe_halt = vfe_halt,
 	.vfe_output_start = vfe_output_start,
 	.vfe_output_stop = vfe_output_stop,
