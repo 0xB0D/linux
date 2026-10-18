@@ -2194,6 +2194,7 @@ int msm_vfe_subdev_init(struct camss *camss, struct vfe_device *vfe,
 
 		l->num_outputs = 1;
 		l->output[0].line = l;
+		l->output[0].pad = MSM_VFE_PAD_SRC;
 
 		l->output[0].wm_num = 1;
 		l->output[0].wm[0].bus_client = l->id;
@@ -2515,6 +2516,7 @@ static void vfe_line_add_output(struct vfe_line *line,
 
 	output = &line->output[line->num_outputs];
 
+	output->pad = pad;
 	output->comp_group = comp_group;
 	output->wm_num = wm_num;
 	for (i = 0; i < wm_num; i++) {
