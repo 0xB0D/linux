@@ -113,6 +113,29 @@ static void vfe_output_start_pix(struct vfe_device *vfe, struct vfe_output *outp
 	}
 }
 
+/* Statistics write masters are frame based and fill the output's kernel buffer */
+static void vfe_output_start_stats(struct vfe_device *vfe, struct vfe_output *output)
+{
+	u8 wm = output->wm[0].bus_client;
+
+	writel(0, vfe->base + VFE_BUS_WM_IMAGE_CFG_0(wm));
+	writel(0, vfe->base + VFE_BUS_WM_IMAGE_CFG_1(wm));
+	writel(1, vfe->base + VFE_BUS_WM_IMAGE_CFG_2(wm));
+	writel(VFE_BUS_WM_PACKER_FMT_V3_PLAIN_64,
+	       vfe->base + VFE_BUS_WM_PACKER_CFG(wm));
+
+	/* no dropped frames, one irq per frame */
+	writel(0, vfe->base + VFE_BUS_WM_FRAMEDROP_PERIOD(wm));
+	writel(1, vfe->base + VFE_BUS_WM_FRAMEDROP_PATTERN(wm));
+	writel(0, vfe->base + VFE_BUS_WM_IRQ_SUBSAMPLE_PERIOD(wm));
+	writel(1, vfe->base + VFE_BUS_WM_IRQ_SUBSAMPLE_PATTERN(wm));
+
+	writel(1, vfe->base + VFE_BUS_WM_MMU_PREFETCH_CFG(wm));
+	writel(0xFFFFFFFF, vfe->base + VFE_BUS_WM_MMU_PREFETCH_MAX_OFFSET(wm));
+
+	writel(WM_CFG_EN | WM_CFG_MODE, vfe->base + VFE_BUS_WM_CFG(wm));
+}
+
 /* An RDI output has one line based write master dumping the CSI-2 payload */
 static void vfe_output_start_rdi(struct vfe_device *vfe, struct vfe_output *output)
 {
@@ -147,7 +170,9 @@ static void vfe_output_start(struct vfe_device *vfe, struct vfe_output *output)
 
 	writel(0x0, vfe->base + VFE_BUS_WM_TEST_BUS_CTRL);
 
-	if (output->line->is_pix)
+	if (output->pad == MSM_VFE_PAD_SRC_STATS)
+		vfe_output_start_stats(vfe, output);
+	else if (output->line->is_pix)
 		vfe_output_start_pix(vfe, output);
 	else
 		vfe_output_start_rdi(vfe, output);
@@ -166,10 +191,20 @@ static void vfe_output_update(struct vfe_device *vfe, struct vfe_output *output,
 {
 	unsigned int i;
 
-	/* camss-video sets addr[1] = addr[0] + bytesperline * height for NV12 */
 	for (i = 0; i < output->wm_num; i++) {
 		u8 wm = output->wm[i].bus_client;
-		u32 addr = buf->addr[output->wm[i].plane];
+		u32 addr;
+
+		/*
+		 * Each frame consumes one programmed address. Statistics land
+		 * in the output's kernel buffer, handed over once per queued
+		 * buffer; camss-video sets addr[1] = addr[0] + bytesperline *
+		 * height for NV12.
+		 */
+		if (output->pad == MSM_VFE_PAD_SRC_STATS)
+			addr = output->dma_addr;
+		else
+			addr = buf->addr[output->wm[i].plane];
 
 		writel(addr >> 8, vfe->base + VFE_BUS_WM_IMAGE_ADDR(wm));
 
@@ -245,8 +280,9 @@ static void vfe_subdev_init(struct device *dev, struct vfe_device *vfe)
 	vfe_add_ds(&pix_line->output[1], MSM_VFE_PAD_SRC_DS4, VFE_WM_VIDEO_DS_4, VFE_V3_COMP_GRP_0);
 	vfe_add_ds(&pix_line->output[2], MSM_VFE_PAD_SRC_DS16, VFE_WM_VIDEO_DS_16, VFE_V3_COMP_GRP_0);
 	vfe_add_stats(&pix_line->output[3], VFE_WM_STATS_AEC_BHIST, VFE_V3_COMP_GRP_4);
+	vfe_stats_alloc(vfe, &pix_line->output[3]);
 	vfe_add_params(&pix_line->output[4], VFE_V3_COMP_GRP_0);
-
+	
 	/* Set PIX mode */
 	vfe_set_pix(pix_line, 5);
 }
