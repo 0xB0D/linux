@@ -716,6 +716,15 @@ static int vfe_output_enable(struct vfe_output *output)
 	return 0;
 }
 
+static bool vfe_output_start_required(struct vfe_output *output)
+{
+	/* Treat output 0 as boss for all of the associated outputs for now */
+	if (output == &output->line->output[0])
+		return true;
+
+	return output->wm_num && vb2_is_streaming(&output->video_out.vb2_q);
+}
+
 int vfe_line_enable(struct vfe_line *line)
 {
 	struct vfe_device *vfe = to_vfe(line);
@@ -735,6 +744,9 @@ int vfe_line_enable(struct vfe_line *line)
 	ops->reg_update_clear(vfe, line->id);
 
 	for (i = 0; i < line->num_outputs; i++) {
+		if (!vfe_output_start_required(&line->output[i]))
+			continue;
+
 		ret = vfe_output_enable(&line->output[i]);
 		if (ret)
 			break;
