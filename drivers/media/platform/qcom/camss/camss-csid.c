@@ -1383,6 +1383,11 @@ u8 csid_hwid(struct csid_device *csid)
 	return csid->id;
 }
 
+void csid_eof_event(struct csid_device *csid, unsigned int id)
+{
+
+}
+
 static const struct v4l2_subdev_core_ops csid_core_ops = {
 	.s_power = csid_set_power,
 	.subscribe_event = csid_subscribe_event,
