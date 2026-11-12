@@ -158,23 +158,24 @@ struct camss_params_chroma_enhan {
  *   2 = 12sQ9  (range  ~-4.0 ..  +3.998)
  *   3 = 12sQ10 (range  ~-2.0 ..  +1.999)
  *
+ * Offsets are 32-bit signed, normalised to full scale (1 << 24 = 1.0). The
+ * module holds offsets of up to a quarter of full scale either way.
+ *
  * @header:  block header; @header.type = CAMSS_PARAMS_COLOR_CORRECT
  * @a:       G-input coefficients per output channel (12s;
  *           a[0]=Out_G, a[1]=Out_B, a[2]=Out_R)
  * @b:       B-input coefficients (12s)
  * @c:       R-input coefficients (12s)
- * @k:       per-output-channel offsets (typically 9s effective)
  * @qfactor: Q-format selector (2u), see above
- * @_pad:    padding for 64-bit alignment, must be zero
+ * @k:       per-output-channel offsets (32s)
  */
 struct camss_params_color_correct {
 	struct v4l2_isp_block_header header;
 	__s16 a[3];
 	__s16 b[3];
 	__s16 c[3];
-	__s16 k[3];
 	__u16 qfactor;
-	__u16 _pad[3];
+	__s32 k[3];
 } __attribute__((aligned(8)));
 
 /**
