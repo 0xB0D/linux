@@ -185,24 +185,24 @@ struct camss_params_color_correct {
  * holds one independent lookup table per colour channel. Each table is a
  * direct (not segmented) map of input level to output level.
  *
- * Each table has @CAMSS_GAMMA_LUT_SIZE (256) entries of 16-bit unsigned
- * output. The number of significant output bits follows the width of the
- * engine's internal bus; the upper bits are ignored by the hardware.
+ * Each table has %CAMSS_GAMMA_LUT_SIZE (256) entries of 16-bit unsigned
+ * output, normalised to full output scale (65535 = 1.0): 0x0000 is black and
+ * 0xffff white. An engine keeps the most significant bits its module outputs,
+ * 8 on OPE.
  *
- * The module maps a 12-bit input to an 8-bit output: the top 8 input bits
- * index the table and the low 4 bits are used to linearly interpolate
- * between adjacent entries. Entry i therefore represents the output for
- * input level i/255 of full scale.
- * Output range: 0x00 = black, 0xFF = white.
+ * Entry i is the output for an input level of i/256 of full scale. The module
+ * interpolates linearly between adjacent entries. The last segment, from
+ * entry 255 to the top of the input range, continues with the slope of the
+ * segment before it and is limited to full scale.
  *
  * How to fill a curve (same on all three channels for pure luminance
  * gamma; different curves per channel additionally shift colour balance)::
  *
  *   Identity (pass-through, gamma 1.0):
- *     lut[i] = i;                                // i = 0..255
+ *     lut[i] = i << 8;                           // i = 0..255
  *
  *   Encode with gamma g (e.g. sRGB-like, g = 2.2):
- *     lut[i] = round(pow(i / 255.0, 1.0 / g) * 255.0);
+ *     lut[i] = round(pow(i / 256.0, 1.0 / g) * 65535.0);
  *
  * @header:  block header; @header.type = CAMSS_PARAMS_GAMMA
  * @glut:    green channel gamma curve
