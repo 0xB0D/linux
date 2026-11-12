@@ -83,7 +83,8 @@ struct camss_params_wb_gain {
  * struct camss_params_chroma_enhan - RGB to YUV colour transfer matrix
  *
  * Implements the CLC_CHROMA_ENHAN pipeline module. All coefficients are
- * signed 12-bit fixed-point Q3.8 (range roughly -8.0 to +7.996).
+ * signed 12-bit fixed-point Q3.8 (range roughly -8.0 to +7.996). Offsets
+ * are 32-bit signed, normalised to full output scale (1 << 24 = 1.0).
  *
  * RGB2Y - Luma (Y) coefficients::
  *
@@ -107,7 +108,8 @@ struct camss_params_wb_gain {
  * @luma_v0:  R-to-Y coefficient (12sQ8)
  * @luma_v1:  G-to-Y coefficient (12sQ8)
  * @luma_v2:  B-to-Y coefficient (12sQ8)
- * @luma_k:   Y output offset    (9s,  0 = no offset)
+ * @_pad:     padding for 32-bit alignment, must be zero
+ * @luma_k:   Y output offset    (32s, 0 = no offset)
  * @coeff_ap: Cb positive coefficient (12sQ8)
  * @coeff_am: Cb negative coefficient (12sQ8)
  * @coeff_bp: Cb positive coefficient (12sQ8)
@@ -116,16 +118,17 @@ struct camss_params_wb_gain {
  * @coeff_cm: Cr negative coefficient (12sQ8)
  * @coeff_dp: Cr positive coefficient (12sQ8)
  * @coeff_dm: Cr negative coefficient (12sQ8)
- * @kcb:      Cb output offset        (11s)
- * @kcr:      Cr output offset        (11s)
- * @_pad:     padding for 64-bit alignment, must be zero
+ * @kcb:      Cb output offset        (32s, 1 << 23 = mid scale)
+ * @kcr:      Cr output offset        (32s, 1 << 23 = mid scale)
+ * @_pad2:    padding for 64-bit alignment, must be zero
  */
 struct camss_params_chroma_enhan {
 	struct v4l2_isp_block_header header;
 	__s16 luma_v0;
 	__s16 luma_v1;
 	__s16 luma_v2;
-	__s16 luma_k;
+	__u16 _pad;
+	__s32 luma_k;
 	__s16 coeff_ap;
 	__s16 coeff_am;
 	__s16 coeff_bp;
@@ -134,9 +137,9 @@ struct camss_params_chroma_enhan {
 	__s16 coeff_cm;
 	__s16 coeff_dp;
 	__s16 coeff_dm;
-	__s16 kcb;
-	__s16 kcr;
-	__u16 _pad[2];
+	__s32 kcb;
+	__s32 kcr;
+	__u32 _pad2;
 } __attribute__((aligned(8)));
 
 /**
