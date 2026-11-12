@@ -3,6 +3,7 @@
  * Qualcomm CAMSS ISP Driver - Userspace API
  *
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * Copyright (c) 2026 Linaro Ltd.
  */
 
 #ifndef __UAPI_QCOM_CAMSS_CONFIG_H
@@ -50,32 +51,32 @@ enum camss_params_block_type {
  *   3. Add add-offset      (output pedestal)
  *
  * Gains are 15uQ10 (15-bit unsigned, 10 fractional bits). Offsets
- * are 16-bit unsigned, normalised to full input scale (65535 = 1.0)
+ * are 32-bit unsigned, normalised to full input scale (1 << 24 = 1.0)
  *
  * @header:   block header; @header.type = CAMSS_PARAMS_WB_GAIN
  * @g_gain:   green channel gain (15uQ10, 1024 = 1.0)
  * @b_gain:   blue  channel gain (15uQ10, 1024 = 1.0)
  * @r_gain:   red   channel gain (15uQ10, 1024 = 1.0)
- * @g_sub:    green sub-offset, subtracted before gain (16u)
- * @b_sub:    blue  sub-offset, subtracted before gain (16u)
- * @r_sub:    red   sub-offset, subtracted before gain (16u)
- * @g_add:    green add-offset, added after gain (16u)
- * @b_add:    blue  add-offset, added after gain (16u)
- * @r_add:    red   add-offset, added after gain (16u)
- * @_pad:     padding for 64-bit alignment, must be zero
+ * @_pad:     padding for 32-bit alignment, must be zero
+ * @g_sub:    green sub-offset, subtracted before gain (32u)
+ * @b_sub:    blue  sub-offset, subtracted before gain (32u)
+ * @r_sub:    red   sub-offset, subtracted before gain (32u)
+ * @g_add:    green add-offset, added after gain (32u)
+ * @b_add:    blue  add-offset, added after gain (32u)
+ * @r_add:    red   add-offset, added after gain (32u)
  */
 struct camss_params_wb_gain {
 	struct v4l2_isp_block_header header;
 	__u16 g_gain;
 	__u16 b_gain;
 	__u16 r_gain;
-	__u16 g_sub;
-	__u16 b_sub;
-	__u16 r_sub;
-	__u16 g_add;
-	__u16 b_add;
-	__u16 r_add;
-	__u16 _pad[3];
+	__u16 _pad;
+	__u32 g_sub;
+	__u32 b_sub;
+	__u32 r_sub;
+	__u32 g_add;
+	__u32 b_add;
+	__u32 r_add;
 } __attribute__((aligned(8)));
 
 /**
