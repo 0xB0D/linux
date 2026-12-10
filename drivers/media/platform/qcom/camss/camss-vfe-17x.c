@@ -378,7 +378,7 @@ static irqreturn_t vfe_isr(int irq, void *dev)
  */
 static int vfe_halt(struct vfe_device *vfe)
 {
-	/* rely on vfe_disable_output() to stop the VFE */
+	/* rely on vfe_line_disable() to stop the VFE */
 	return 0;
 }
 
@@ -402,7 +402,7 @@ static int vfe_enable(struct vfe_line *line)
 
 	mutex_unlock(&vfe->stream_lock);
 
-	ret = vfe_get_output_v2(line);
+	ret = vfe_line_get(line);
 	if (ret < 0)
 		goto error_get_output;
 
@@ -415,7 +415,7 @@ static int vfe_enable(struct vfe_line *line)
 	return 0;
 
 error_enable_output:
-	vfe_put_output(line);
+	vfe_line_put(line);
 
 error_get_output:
 	mutex_lock(&vfe->stream_lock);
