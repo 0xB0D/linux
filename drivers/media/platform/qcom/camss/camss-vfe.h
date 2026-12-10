@@ -286,7 +286,7 @@ int vfe_flush_buffers(struct camss_video *vid, enum vb2_buffer_state state);
 void vfe_isr_comp_done(struct vfe_device *vfe, u8 comp);
 
 void vfe_isr_reset_ack(struct vfe_device *vfe);
-int vfe_put_output(struct vfe_line *line);
+int vfe_line_put(struct vfe_line *line);
 int vfe_release_wm(struct vfe_device *vfe, u8 wm);
 int vfe_reserve_wm(struct vfe_device *vfe, enum vfe_line_id line_id);
 
@@ -372,12 +372,12 @@ int vfe_enable_v2(struct vfe_line *line);
 void vfe_buf_done(struct vfe_device *vfe, int wm);
 
 /*
- * vfe_get_output_v2 - Get vfe output line
+ * vfe_line_get - Get vfe output line
  * line: VFE line
  *
  * Return 0 on success or a negative error code otherwise
  */
-int vfe_get_output_v2(struct vfe_line *line);
+int vfe_line_get(struct vfe_line *line);
 
 /*
  * vfe_line_enable - Enable vfe output line

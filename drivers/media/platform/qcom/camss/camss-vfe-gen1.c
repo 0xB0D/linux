@@ -33,7 +33,7 @@ int vfe_gen1_halt(struct vfe_device *vfe)
 	return 0;
 }
 
-static int vfe_disable_output(struct vfe_line *line)
+static int vfe_line_disable(struct vfe_line *line)
 {
 	struct vfe_device *vfe = to_vfe(line);
 	struct vfe_output *output = &line->output[0];
@@ -101,9 +101,9 @@ int vfe_gen1_disable(struct vfe_line *line)
 {
 	struct vfe_device *vfe = to_vfe(line);
 
-	vfe_disable_output(line);
+	vfe_line_disable(line);
 
-	vfe_put_output(line);
+	vfe_line_put(line);
 
 	mutex_lock(&vfe->stream_lock);
 
@@ -367,7 +367,7 @@ int vfe_gen1_enable(struct vfe_line *line)
 	return 0;
 
 error_enable_output:
-	vfe_put_output(line);
+	vfe_line_put(line);
 
 error_get_output:
 	mutex_lock(&vfe->stream_lock);

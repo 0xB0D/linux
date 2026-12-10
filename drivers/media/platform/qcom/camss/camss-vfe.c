@@ -780,7 +780,7 @@ int vfe_enable_v2(struct vfe_line *line)
 
 	mutex_unlock(&vfe->stream_lock);
 
-	ret = vfe_get_output_v2(line);
+	ret = vfe_line_get(line);
 	if (ret < 0)
 		goto error_get_output;
 
@@ -796,7 +796,7 @@ int vfe_enable_v2(struct vfe_line *line)
 	return 0;
 
 error_enable_output:
-	vfe_put_output(line);
+	vfe_line_put(line);
 
 error_get_output:
 	mutex_lock(&vfe->stream_lock);
@@ -809,12 +809,12 @@ error_get_output:
 }
 
 /*
- * vfe_get_output_v2 - Get vfe output port for corresponding VFE line
+ * vfe_line_get - Get vfe output port for corresponding VFE line
  * @line: VFE line
  *
  * Return 0 on success or a negative error code otherwise
  */
-int vfe_get_output_v2(struct vfe_line *line)
+int vfe_line_get(struct vfe_line *line)
 {
 	struct vfe_device *vfe = to_vfe(line);
 	struct vfe_output *output;
@@ -949,7 +949,7 @@ static void vfe_buf_flush_pending(struct vfe_output *output,
 	}
 }
 
-int vfe_put_output(struct vfe_line *line)
+int vfe_line_put(struct vfe_line *line)
 {
 	struct vfe_device *vfe = to_vfe(line);
 	struct vfe_output *output = &line->output[0];
@@ -967,7 +967,7 @@ int vfe_put_output(struct vfe_line *line)
 	return 0;
 }
 
-static void vfe_disable_output(struct vfe_line *line)
+static void vfe_line_disable(struct vfe_line *line)
 {
 	struct vfe_device *vfe = to_vfe(line);
 	struct vfe_output *output = &line->output[0];
@@ -992,9 +992,9 @@ int vfe_disable(struct vfe_line *line)
 	struct vfe_device *vfe = to_vfe(line);
 	int ret = 0;
 
-	vfe_disable_output(line);
+	vfe_line_disable(line);
 
-	vfe_put_output(line);
+	vfe_line_put(line);
 
 	mutex_lock(&vfe->stream_lock);
 
