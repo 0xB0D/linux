@@ -380,12 +380,12 @@ void vfe_buf_done(struct vfe_device *vfe, int wm);
 int vfe_get_output_v2(struct vfe_line *line);
 
 /*
- * vfe_enable_output_v2 - Enable vfe output line
+ * vfe_line_enable - Enable vfe output line
  * line: VFE line
  *
  * Return 0 on success or a negative error code otherwise
  */
-int vfe_enable_output_v2(struct vfe_line *line);
+int vfe_line_enable(struct vfe_line *line);
 
 /*
  * vfe_queue_buffer_v2 - Add empty buffer

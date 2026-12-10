@@ -669,7 +669,7 @@ out_unlock:
 	spin_unlock_irqrestore(&vfe->output_lock, flags);
 }
 
-int vfe_enable_output_v2(struct vfe_line *line)
+int vfe_line_enable(struct vfe_line *line)
 {
 	struct vfe_device *vfe = to_vfe(line);
 	struct vfe_output *output = &line->output[0];
@@ -787,7 +787,7 @@ int vfe_enable_v2(struct vfe_line *line)
 	if (ops->vfe_line_prepare)
 		ops->vfe_line_prepare(line);
 
-	ret = vfe_enable_output_v2(line);
+	ret = vfe_line_enable(line);
 	if (ret < 0)
 		goto error_enable_output;
 
