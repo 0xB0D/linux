@@ -630,29 +630,17 @@ out_unlock:
 	spin_unlock_irqrestore(&vfe->output_lock, flags);
 }
 
-int vfe_line_enable(struct vfe_line *line)
+static int vfe_output_enable(struct vfe_output *output)
 {
+	struct vfe_line *line = output->line;
 	struct vfe_device *vfe = to_vfe(line);
-	struct vfe_output *output = &line->output[0];
 	const struct vfe_hw_ops *ops = vfe->res->hw_ops;
-	struct media_pad *csid_pad;
-	unsigned long flags;
 	unsigned int i;
-
-	csid_pad = media_pad_remote_pad_first(&line->pads[MSM_VFE_PAD_SINK]);
-	line->sof_seq = csid_get_sof_seq(csid_pad);
-
-	spin_lock_irqsave(&vfe->output_lock, flags);
-
-	if (ops->addr_update_clear)
-		ops->addr_update_clear(vfe, line->id);
-	ops->reg_update_clear(vfe, line->id);
 
 	if (output->state > VFE_OUTPUT_RESERVED) {
 		dev_err(vfe->camss->dev,
 			"Output is not in reserved state %d\n",
 			output->state);
-		spin_unlock_irqrestore(&vfe->output_lock, flags);
 		return -EINVAL;
 	}
 
@@ -677,9 +665,36 @@ int vfe_line_enable(struct vfe_line *line)
 			ops->reg_update(vfe, line->id);
 	}
 
+	return 0;
+}
+
+int vfe_line_enable(struct vfe_line *line)
+{
+	struct vfe_device *vfe = to_vfe(line);
+	const struct vfe_hw_ops *ops = vfe->res->hw_ops;
+	struct media_pad *csid_pad;
+	unsigned long flags;
+	unsigned int i;
+	int ret = 0;
+
+	csid_pad = media_pad_remote_pad_first(&line->pads[MSM_VFE_PAD_SINK]);
+	line->sof_seq = csid_get_sof_seq(csid_pad);
+
+	spin_lock_irqsave(&vfe->output_lock, flags);
+
+	if (ops->addr_update_clear)
+		ops->addr_update_clear(vfe, line->id);
+	ops->reg_update_clear(vfe, line->id);
+
+	for (i = 0; i < line->num_outputs; i++) {
+		ret = vfe_output_enable(&line->output[i]);
+		if (ret)
+			break;
+	}
+
 	spin_unlock_irqrestore(&vfe->output_lock, flags);
 
-	return 0;
+	return ret;
 }
 
 /*
