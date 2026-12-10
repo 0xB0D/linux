@@ -406,7 +406,7 @@ static int vfe_enable(struct vfe_line *line)
 	if (ret < 0)
 		goto error_get_output;
 
-	ret = vfe_enable_output_v2(line);
+	ret = vfe_line_enable(line);
 	if (ret < 0)
 		goto error_enable_output;
 
