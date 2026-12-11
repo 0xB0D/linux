@@ -607,8 +607,6 @@ u32 vfe_hw_version(struct vfe_device *vfe)
 
 /*
  * vfe_output_done - Retire the filled buffer of one output
- * @vfe: VFE device
- * @line: VFE line
  * @output: VFE output whose write masters completed a frame
  * @ts: completion timestamp
  *
@@ -618,12 +616,12 @@ u32 vfe_hw_version(struct vfe_device *vfe)
  * Return the filled buffer for the caller to complete once the lock is
  * dropped, or NULL if none was queued
  */
-static struct camss_buffer *vfe_output_done(struct vfe_device *vfe,
-					    struct vfe_line *line,
-					    struct vfe_output *output, u64 ts)
+static struct camss_buffer *vfe_output_done(struct vfe_output *output, u64 ts)
 {
-	const struct vfe_hw_ops *ops = vfe->res->hw_ops;
+	struct vfe_line *line = output->line;
+	struct vfe_device *vfe = to_vfe(line);
 	struct camss_buffer *ready_buf;
+	const struct vfe_hw_ops *ops = vfe->res->hw_ops;
 	u32 index;
 
 	ready_buf = output->buf[0];
@@ -688,7 +686,7 @@ void vfe_buf_done(struct vfe_device *vfe, int wm)
 	}
 	line = &vfe->line[vfe->wm_output_map[wm]];
 
-	ready[0] = vfe_output_done(vfe, line, &line->output[0], ts);
+	ready[0] = vfe_output_done(&line->output[0], ts);
 
 out_unlock:
 	spin_unlock_irqrestore(&vfe->output_lock, flags);
