@@ -1976,22 +1976,31 @@ err_ctrl_handler_free:
 	return ret;
 }
 
+static void ov8856_mbus_format_fill(const struct ov8856_mode *mode,
+				    struct v4l2_mbus_framefmt *fmt,
+				    u32 mbus_code)
+{
+	fmt->width = mode->width;
+	fmt->height = mode->height;
+	fmt->code = mbus_code;
+	fmt->field = V4L2_FIELD_NONE;
+}
+
 static void ov8856_update_pad_format(struct ov8856 *ov8856,
 				     const struct ov8856_mode *mode,
 				     struct v4l2_mbus_framefmt *fmt)
 {
 	int index;
 
-	fmt->width = mode->width;
-	fmt->height = mode->height;
 	for (index = 0; index < ARRAY_SIZE(ov8856_mbus_codes); ++index)
 		if (ov8856_mbus_codes[index] == fmt->code)
 			break;
 	if (index == ARRAY_SIZE(ov8856_mbus_codes))
 		index = mode->default_mbus_index;
-	fmt->code = ov8856_mbus_codes[index];
 	ov8856->cur_mbus_index = index;
-	fmt->field = V4L2_FIELD_NONE;
+
+	ov8856_mbus_format_fill(mode, fmt,
+				ov8856_mbus_codes[ov8856->cur_mbus_index]);
 }
 
 static int ov8856_start_streaming(struct ov8856 *ov8856)
@@ -2183,7 +2192,8 @@ static int ov8856_get_format(struct v4l2_subdev *sd,
 		fmt->format = *v4l2_subdev_state_get_format(sd_state,
 							    fmt->pad);
 	else
-		ov8856_update_pad_format(ov8856, ov8856->cur_mode, &fmt->format);
+		ov8856_mbus_format_fill(ov8856->cur_mode, &fmt->format,
+					ov8856_mbus_codes[ov8856->cur_mbus_index]);
 
 	mutex_unlock(&ov8856->mutex);
 
