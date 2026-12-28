@@ -5663,6 +5663,27 @@ void camss_buf_done(struct camss *camss, struct camss_buf_done_info *info)
 	}
 }
 
+void camss_comp_group_done(struct camss *camss, struct camss_buf_done_info *info)
+{
+	unsigned long groups = info->status;
+	const struct vfe_hw_ops *ops;
+	struct vfe_device *vfe;
+	unsigned int group;
+
+	if (info->hw_id >= camss->res->vfe_num)
+		return;
+
+	vfe = &camss->vfe[info->hw_id];
+	ops = vfe->res->hw_ops;
+
+	if (ops->vfe_output_buf_done) {
+		for_each_set_bit(group, &groups, BITS_PER_LONG)
+			vfe_comp_group_done(vfe, group);
+	} else {
+		ops->vfe_buf_done(vfe, info->port_id);
+	}
+}
+
 /*
  * camss_register_entities - Register subdev nodes and create links
  * @camss: CAMSS device
