@@ -663,6 +663,20 @@ static struct camss_buffer *vfe_output_done(struct vfe_output *output, u64 ts)
 	return ready_buf;
 }
 
+void vfe_output_buf_done(struct vfe_device *vfe, struct vfe_output *output)
+{
+	struct camss_buffer *buf;
+	unsigned long flags;
+	u64 ts = ktime_get_ns();
+
+	spin_lock_irqsave(&vfe->output_lock, flags);
+	buf = vfe_output_done(output, ts);
+	spin_unlock_irqrestore(&vfe->output_lock, flags);
+
+	if (buf)
+		vb2_buffer_done(&buf->vb.vb2_buf, VB2_BUF_STATE_DONE);
+}
+
 /*
  * vfe_buf_done - Process write master done interrupt
  * @vfe: VFE Device
