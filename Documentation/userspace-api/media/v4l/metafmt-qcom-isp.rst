@@ -146,7 +146,7 @@ and a gamma correction block:
 
 	/* Identity curve (pass-through, gamma 1.0) */
 	for (unsigned int i = 0; i < CAMSS_GLUT_SIZE_V1_5; i++)
-		lut->glut[i] = lut->blut[i] = lut->rlut[i] = i;
+		lut->glut[i] = lut->blut[i] = lut->rlut[i] = i << 8;
 
 Qualcomm CAMSS ISP uAPI data types
 ==================================

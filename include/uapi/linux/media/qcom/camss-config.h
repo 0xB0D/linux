@@ -25,6 +25,12 @@
  * it, so any CAMSS engine carrying the same IQ module version consumes the
  * same block.  A module revision with a different layout is a distinct block.
  *
+ * Levels (offsets, thresholds, limits and curve points) are fractions of full
+ * scale and fill the whole field, whatever the width of the register behind
+ * it. They are marked "full range" below: 1.0 is 2^16 in a __u16, 2^32 in a
+ * __u32, 2^15 in an __s16 and 2^31 in an __s32, or the largest value which
+ * fits. The driver converts them to the bits its engine has.
+ *
  * @CAMSS_PARAMS_WB_GAIN_V1_4: white balance gains and offsets
  *	(CLC_WB 1.4), &struct camss_params_wb_gain_v1_4
  * @CAMSS_PARAMS_CHROMA_ENHAN_V1_2: RGB to YUV colour transfer matrix
@@ -54,33 +60,33 @@ enum camss_params_block_type {
  *   2. Multiply by gain    (colour balance)
  *   3. Add add-offset      (output pedestal)
  *
- * Gains are 15uQ10 (15-bit unsigned, 10 fractional bits). Offsets
- * are 16-bit unsigned, normalised to full input scale (65535 = 1.0)
+ * Gains are 15uQ10 (15-bit unsigned, 10 fractional bits). Offsets are full
+ * range.
  *
  * @header:   block header; @header.type = CAMSS_PARAMS_WB_GAIN_V1_4
  * @g_gain:   green channel gain (15uQ10, 1024 = 1.0)
  * @b_gain:   blue  channel gain (15uQ10, 1024 = 1.0)
  * @r_gain:   red   channel gain (15uQ10, 1024 = 1.0)
- * @g_sub:    green sub-offset, subtracted before gain (16u)
- * @b_sub:    blue  sub-offset, subtracted before gain (16u)
- * @r_sub:    red   sub-offset, subtracted before gain (16u)
- * @g_add:    green add-offset, added after gain (16u)
- * @b_add:    blue  add-offset, added after gain (16u)
- * @r_add:    red   add-offset, added after gain (16u)
- * @_pad:     padding for 64-bit alignment, must be zero
+ * @_pad:     padding for 32-bit alignment, must be zero
+ * @g_sub:    green sub-offset, subtracted before gain (full range)
+ * @b_sub:    blue  sub-offset, subtracted before gain (full range)
+ * @r_sub:    red   sub-offset, subtracted before gain (full range)
+ * @g_add:    green add-offset, added after gain (full range)
+ * @b_add:    blue  add-offset, added after gain (full range)
+ * @r_add:    red   add-offset, added after gain (full range)
  */
 struct camss_params_wb_gain_v1_4 {
 	struct v4l2_isp_block_header header;
 	__u16 g_gain;
 	__u16 b_gain;
 	__u16 r_gain;
-	__u16 g_sub;
-	__u16 b_sub;
-	__u16 r_sub;
-	__u16 g_add;
-	__u16 b_add;
-	__u16 r_add;
-	__u16 _pad[3];
+	__u16 _pad;
+	__u32 g_sub;
+	__u32 b_sub;
+	__u32 r_sub;
+	__u32 g_add;
+	__u32 b_add;
+	__u32 r_add;
 } __attribute__((aligned(8)));
 
 /**
@@ -112,7 +118,7 @@ struct camss_params_wb_gain_v1_4 {
  * @luma_v0:  R-to-Y coefficient (12sQ8)
  * @luma_v1:  G-to-Y coefficient (12sQ8)
  * @luma_v2:  B-to-Y coefficient (12sQ8)
- * @luma_k:   Y output offset    (9s,  0 = no offset)
+ * @luma_k:   Y output offset    (full range, 0 = no offset)
  * @coeff_ap: Cb positive coefficient (12sQ8)
  * @coeff_am: Cb negative coefficient (12sQ8)
  * @coeff_bp: Cb positive coefficient (12sQ8)
@@ -121,8 +127,8 @@ struct camss_params_wb_gain_v1_4 {
  * @coeff_cm: Cr negative coefficient (12sQ8)
  * @coeff_dp: Cr positive coefficient (12sQ8)
  * @coeff_dm: Cr negative coefficient (12sQ8)
- * @kcb:      Cb output offset        (11s)
- * @kcr:      Cr output offset        (11s)
+ * @kcb:      Cb output offset   (full range, 0x4000 = mid scale)
+ * @kcr:      Cr output offset   (full range, 0x4000 = mid scale)
  * @_pad:     padding for 64-bit alignment, must be zero
  */
 struct camss_params_chroma_enhan_v1_2 {
@@ -165,7 +171,7 @@ struct camss_params_chroma_enhan_v1_2 {
  *           a[0]=Out_G, a[1]=Out_B, a[2]=Out_R)
  * @b:       B-input coefficients (12s)
  * @c:       R-input coefficients (12s)
- * @k:       per-output-channel offsets (typically 9s effective)
+ * @k:       per-output-channel offsets (full range)
  * @qfactor: Q-format selector (2u), see above
  * @_pad:    padding for 64-bit alignment, must be zero
  */
@@ -187,23 +193,21 @@ struct camss_params_color_correct_v1_3 {
  * direct (not segmented) map of input level to output level.
  *
  * Each table has @CAMSS_GLUT_SIZE_V1_5 (256) entries of 16-bit unsigned
- * output. The number of significant output bits follows the width of the
- * engine's internal bus; the upper bits are ignored by the hardware.
+ * output, full range: 0x0000 = black, 0xffff = white.
  *
- * The module maps a 12-bit input to an 8-bit output: the top 8 input bits
- * index the table and the low 4 bits are used to linearly interpolate
- * between adjacent entries. Entry i therefore represents the output for
- * input level i/255 of full scale.
- * Output range: 0x00 = black, 0xFF = white.
+ * Entry i is the output for an input level of i/256 of full scale. The module
+ * interpolates linearly between adjacent entries. The last segment, from
+ * entry 255 to the top of the input range, continues with the slope of the
+ * segment before it.
  *
  * How to fill a curve (same on all three channels for pure luminance
  * gamma; different curves per channel additionally shift colour balance)::
  *
  *   Identity (pass-through, gamma 1.0):
- *     lut[i] = i;                                // i = 0..255
+ *     lut[i] = i << 8;                           // i = 0..255
  *
  *   Encode with gamma g (e.g. sRGB-like, g = 2.2):
- *     lut[i] = round(pow(i / 255.0, 1.0 / g) * 255.0);
+ *     lut[i] = round(pow(i / 256.0, 1.0 / g) * 65535.0);
  *
  * @header:  block header; @header.type = CAMSS_PARAMS_GLUT_V1_5
  * @glut:    green channel gamma curve
