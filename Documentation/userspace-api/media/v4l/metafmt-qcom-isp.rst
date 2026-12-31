@@ -35,16 +35,59 @@ module revision accepts the same block. Step revisions of a module are not
 named, as they only change how many bits a field consumes; blocks express such
 fields as a normalised value that the driver scales to the module it drives. A
 module revision with a different layout is a distinct block, with its own
-struct and its own :c:type:`camss_params_block_type` value. Currently the
-Offline Processing Engine (OPE) is the only engine consuming these blocks,
-through its ``ope_params`` metadata output video node. Additional engines and
-blocks may be added to this format in the future.
+struct and its own :c:type:`camss_params_block_type` value.
+
+Two engines consume these blocks: the Offline Processing Engine (OPE) through
+its ``ope_params`` metadata output video node, and the pixel path of the Image
+Front End (IFE) through its ``msm_vfeN_params`` node. Additional engines and
+blocks may be added to this format in the future. A buffer with a block the
+driver does not support is rejected.
 
 A block carrying ``V4L2_ISP_PARAMS_FL_BLOCK_DISABLE`` bypasses the
 corresponding hardware module. Any other block updates the module's
 configuration and leaves it enabled. Blocks omitted from a buffer keep their
 previously programmed configuration and enable state; until userspace submits
 a block for a given module, the driver's default configuration applies.
+
+Full-range fields
+=================
+
+Offsets, thresholds, limits and curve points are fractions of full scale. They
+fill the whole field, however many bits the module keeps, and are marked "full
+range" in the block definitions. A sample value ``v`` of ``N`` bits converts to
+them as follows:
+
+.. flat-table:: Full-range fields
+    :header-rows: 1
+    :stub-columns: 0
+
+    * - Type
+      - Full scale (1.0)
+      - Mid scale (0.5)
+      - Sample value
+    * - ``__u16``
+      - 0xffff
+      - 0x8000
+      - ``v << (16 - N)``
+    * - ``__u32``
+      - 0xffffffff
+      - 0x80000000
+      - ``v << (32 - N)``
+    * - ``__s16``
+      - 0x7fff
+      - 0x4000
+      - ``v << (15 - N)``
+    * - ``__s32``
+      - 0x7fffffff
+      - 0x40000000
+      - ``v << (31 - N)``
+
+For example, a black level of 64 from a 10-bit sensor is ``64 << 22`` in the
+``__u32`` offsets of :c:type:`camss_params_wb_gain_v1_4`, on any engine.
+
+Gains, coefficients and weights are fixed point. Their format is given as total
+bits, sign and fractional bits: 15uQ10 is an unsigned value of 15 bits, 10 of
+them fractional, and 12sQ8 a signed value of 12 bits, 8 of them fractional.
 
 OPE processing pipeline
 =======================
@@ -147,6 +190,148 @@ and a gamma correction block:
 	/* Identity curve (pass-through, gamma 1.0) */
 	for (unsigned int i = 0; i < CAMSS_GLUT_SIZE_V1_5; i++)
 		lut->glut[i] = lut->blut[i] = lut->rlut[i] = i << 8;
+
+IFE pixel path
+==============
+
+The pixel path of the IFE processes the Bayer frames of a sensor as they arrive.
+Its modules, in processing order, and the parameter block that configures each
+one on SM8650 are:
+
+.. flat-table:: SM8650 IFE pixel path modules
+    :header-rows: 1
+    :stub-columns: 0
+
+    * - Module
+      - Parameter block
+      - Function
+    * - CLC_CHANNEL_GAIN 1.4
+      - :c:type:`camss_params_channel_gain_v1_4`
+      - Black level and gain per Bayer channel.
+    * - CLC_LSC 5.0
+      - :c:type:`camss_params_lsc_v5_0`
+      - Lens shading correction, from a mesh of gains per Bayer channel.
+    * - CLC_WB 1.4
+      - :c:type:`camss_params_wb_gain_v1_4`
+      - White balance gains.
+    * - CLC_BPC_ABF 4.1
+      - :c:type:`camss_params_bpc_v4_1`
+      - Bad pixel correction.
+    * - CLC_BLS 1.2
+      - :c:type:`camss_params_bls_v1_2`
+      - Black level subtraction, the same for all channels.
+    * - CLC_BAYER_GTM 1.0
+      - :c:type:`camss_params_bayer_gtm_v1_0`
+      - Global tone mapping, a gain that depends on the luma of a pixel.
+    * - CLC_BAYER_LTM 1.2
+      - :c:type:`camss_params_bayer_ltm_v1_2`
+      - Local tone mapping, which also takes in the luma around a pixel.
+    * - CLC_DEMOSAIC 3.6
+      - :c:type:`camss_params_demosaic_v3_6`
+      - Reconstructs a full-resolution RGB image from the Bayer mosaic.
+    * - CLC_CC 1.3
+      - :c:type:`camss_params_color_correct_v1_3`
+      - Color correction matrix.
+    * - CLC_GLUT 1.5
+      - :c:type:`camss_params_glut_v1_5`
+      - Per-channel gamma correction curves.
+    * - CLC_COLOR_XFORM 1.2
+      - :c:type:`camss_params_color_xform_v1_2`
+      - RGB to YUV matrix.
+
+The statistics modules look at the data on its way through and are configured
+the same way. :ref:`v4l2-meta-fmt-qcom-isp-stats` carries what they report:
+
+.. flat-table:: SM8650 IFE statistics modules
+    :header-rows: 1
+    :stub-columns: 0
+
+    * - Module
+      - Parameter block
+      - Statistics block
+    * - CLC_STATS_AEC_BE, CLC_STATS_AWB_BG, CLC_STATS_TINTLESS_BG and
+        CLC_STATS_ALSC_BG 1.7
+      - :c:type:`camss_params_bg_v1_7`
+      - :c:type:`camss_stats_bg_v1_7`: pixel sums and counts for each region of
+        a grid.
+    * - CLC_STATS_AEC_BHIST and CLC_STATS_BHIST 1.7
+      - :c:type:`camss_params_bhist_v1_7`
+      - :c:type:`camss_stats_bhist_v1_7`: histogram of the Bayer data.
+    * - CLC_STATS_IHIST 1.2
+      - :c:type:`camss_params_ihist_v1_2`
+      - :c:type:`camss_stats_ihist_v1_2`: histograms of the RGB and YUV data.
+
+Modules sharing a struct each have their own
+:c:type:`camss_params_block_type` and :c:type:`camss_stats_block_type` value.
+
+Parameters queued before the image node starts streaming apply from the first
+frame. Parameters queued while streaming apply from a following frame; the
+buffer is returned with the sequence number of the first frame they can
+affect.
+
+.. _v4l2-meta-fmt-qcom-isp-stats:
+
+*************************************
+V4L2_META_FMT_QCOM_ISP_STATS ('QCIS')
+*************************************
+
+Statistics
+==========
+
+The ``V4L2_META_FMT_QCOM_ISP_STATS`` format carries the statistics an ISP
+engine of the Qualcomm Camera Subsystem (CAMSS) gathers from a frame. It is
+captured from a metadata capture video node using the
+:c:type:`v4l2_meta_format` interface. The SM8650 IFE provides it on its
+``msm_vfeN_stats`` node.
+
+Statistics use the :ref:`v4l2-isp` extensible format. The driver serialises one
+block per statistics module into the data member of :c:type:`v4l2_isp_buffer`.
+Each block embeds :c:type:`v4l2_isp_block_header` as its first member, with the
+type member set to a value from :c:type:`camss_stats_block_type`. Blocks are
+placed consecutively, and their combined size is reported in the data_size
+member of :c:type:`v4l2_isp_buffer`.
+
+Which blocks a buffer holds depends on the engine producing it and on the
+statistics enabled for the stream. Their order is not defined: userspace walks
+the blocks by the size member of each header and skips types it does not know.
+
+The following example reads the white balance grid and the auto exposure
+histogram from a statistics buffer:
+
+.. code-block:: c
+
+	const struct v4l2_isp_buffer *stats =
+		(const struct v4l2_isp_buffer *)buffer;
+	size_t offset = 0;
+
+	while (offset < stats->data_size) {
+		const struct v4l2_isp_block_header *header =
+			(const struct v4l2_isp_block_header *)&stats->data[offset];
+
+		switch (header->type) {
+		case CAMSS_STATS_AWB_BG_V1_7: {
+			const struct camss_stats_bg_v1_7 *bg =
+				(const struct camss_stats_bg_v1_7 *)header;
+
+			for (unsigned int i = 0; i < bg->h_num * bg->v_num; i++) {
+				__u64 r = bg->regions[i].r;
+
+				use_red(CAMSS_STATS_BG_SUM_V1_7(r),
+					CAMSS_STATS_BG_COUNT_V1_7(r));
+			}
+			break;
+		}
+		case CAMSS_STATS_AEC_BHIST_V1_7: {
+			const struct camss_stats_bhist_v1_7 *bhist =
+				(const struct camss_stats_bhist_v1_7 *)header;
+
+			use_histogram(bhist->bins, CAMSS_STATS_BHIST_BINS_V1_7);
+			break;
+		}
+		}
+
+		offset += header->size;
+	}
 
 Qualcomm CAMSS ISP uAPI data types
 ==================================
